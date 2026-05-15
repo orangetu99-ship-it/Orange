@@ -1,605 +1,640 @@
-<!DOCTYPE html>
-<html lang="zh-TW">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PLAYTIME CO. 終極逃脫</title>
+```react
+import React, { useState, useEffect, useCallback } from 'react';
+
+// --- 1. 數學題庫生成 (尋找規律) ---
+const generateMathQuestionPool = () => {
+  let qs = [];
+  for(let i=0; i<30; i++) {
+    let step = Math.floor(Math.random() * 5) + 2;
+    let start = Math.floor(Math.random() * 10) + 1;
+    let seq = [start, start+step, start+step*2, start+step*3];
+    let ans = start+step*4;
+    qs.push({ type: '數學', title: `機關：數字密碼鎖`, desc: `找出數字的規律，輸入下一個號碼：\n ${seq.join(' ➔ ')} ➔ ❓`, options: [ans, ans + 1, ans - 1, ans + step].sort(() => Math.random() - 0.5), answer: ans });
+  }
+  const shapes = ['⬛', '◯', '△', '⭐', '❤️', '🔷'];
+  for(let i=0; i<20; i++) {
+    let s1 = shapes[Math.floor(Math.random()*shapes.length)], s2 = shapes[Math.floor(Math.random()*shapes.length)];
+    while(s1 === s2) s2 = shapes[Math.floor(Math.random()*shapes.length)];
+    qs.push({ type: '數學', title: `機關：重組生產線`, desc: `依照圖形排列的規律，找出下一個：\n ${s1} ${s2} ${s1} ${s2} ${s1} ❓`, options: [s2, s1, '❓', '❌'].sort(() => Math.random() - 0.5), answer: s2 });
+  }
+  for(let i=0; i<25; i++) {
+    let base = Math.floor(Math.random() * 3) + 3, extra = base - 1, qNum = Math.floor(Math.random() * 5) + 4; 
+    let ans = base + (qNum - 1) * extra;
+    qs.push({ type: '數學', title: `機關：長腿媽咪的挑戰`, desc: `排 1 個圖形要 ${base} 根火柴，連排 2 個要 ${base + extra} 根。\n請問連排 ${qNum} 個需要幾根火柴？`, options: [ans, ans + 1, ans - 1, ans + extra].sort(() => Math.random() - 0.5), answer: ans });
+  }
+  for(let i=0; i<25; i++) {
+    let w = Math.floor(Math.random() * 5) + 5, h = Math.floor(Math.random() * 3) + 2, count = Math.floor(Math.random() * 4) + 3; 
+    let ans = 2 * (count * w) + 2 * h; 
+    qs.push({ type: '數學', title: `機關：裁縫室的門鎖`, desc: `長方形紙片長 ${w} 公分、寬 ${h} 公分。\n將 ${count} 張紙片「沿著寬邊」排成一長條，周長是多少公分？`, options: [ans, ans + h, ans - h, ans + 2*w].sort(() => Math.random() - 0.5), answer: ans });
+  }
+  return qs.sort(() => Math.random() - 0.5);
+};
+
+// --- 2. 自然科學題庫生成 (物質的變化) ---
+const generateScienceQuestionPool = () => {
+  let qs = [];
+  for(let i=0; i<25; i++) {
+     let weight = Math.floor(Math.random() * 50) + 50; 
+     qs.push({ type: '自然', title: '機關：物質的重量', desc: `把 ${weight} 克的冰塊放在電子秤上，\n等待冰塊完全融化成水之後，\n重量會最接近多少克？`, options: [`${weight} 克`, `${weight + 15} 克`, `${weight - 15} 克`, `0 克`].sort(() => Math.random() - 0.5), answer: `${weight} 克` });
+  }
+  const items = ['生雞蛋', '玉米粒', '木炭', '紙張', '生肉'], actions = ['煮熟變成白煮蛋', '加熱變成爆米花', '燃燒變成灰燼', '燃燒', '放進火鍋煮熟'];
+  for(let i=0; i<25; i++) {
+    let idx = Math.floor(Math.random() * items.length);
+    qs.push({ type: '自然', title: '機關：化學實驗室', desc: `請問「${items[idx]}」經過「${actions[idx]}」之後，\n如果把溫度降下來，還能恢復原來的樣子嗎？`, options: ['無法恢復原狀', '可以恢復原狀', '會變成冰塊', '會蒸發消失'].sort(() => Math.random() - 0.5), answer: '無法恢復原狀' });
+  }
+  const sits = [{s: '從冰箱拿出冰涼飲料，放一段時間後瓶身外出現小水珠', a: '水蒸氣遇冷凝結'}, {s: '戴著眼鏡吃熱騰騰的麵，鏡片變得霧霧的', a: '水蒸氣遇冷凝結'}, {s: '把洗好的濕衣服掛在太陽下，一段時間後變乾了', a: '水分蒸發'}, {s: '洗完頭後，用吹風機把濕頭髮吹乾', a: '水分蒸發'}, {s: '魚缸裡的水放置幾天後，水位變低了', a: '水分蒸發'}, {s: '冰棒放在戶外大太陽下，很快就變成水', a: '冰塊融化'}];
+  for(let i=0; i<25; i++) {
+    let sit = sits[Math.floor(Math.random() * sits.length)], fake1 = sit.a === '水分蒸發' ? '水蒸氣遇冷凝結' : '水分蒸發';
+    qs.push({ type: '自然', title: '機關：環境觀測', desc: `觀察生活中的現象：\n「${sit.s}」\n請問這是屬於哪一種現象？`, options: [sit.a, fake1, '木材燃燒', '鐵釘生鏽'].sort(() => Math.random() - 0.5), answer: sit.a });
+  }
+  const tf = [{q: '空氣中含有看不見的水蒸氣。', a: '正確'}, {q: '肉眼可以直接看見空氣中的氣態「水蒸氣」。', a: '錯誤'}, {q: '鐵釘生鏽的速度很快，幾秒鐘就能觀察到。', a: '錯誤'}, {q: '切開的蘋果放一段時間變黃，是因為接觸到了空氣。', a: '正確'}, {q: '水、冰、水蒸氣是水的三種形態。', a: '正確'}, {q: '熱水壺壺口冒出的「白煙」是氣態的水蒸氣。', a: '錯誤'}, {q: '巧克力受熱變軟，放回冰箱又變硬，是可以恢復的變化。', a: '正確'}, {q: '冰塊低於 0℃ 時，會變成液態的水。', a: '錯誤'}, {q: '沒有充氣的氣球和充飽氣的氣球，重量是一樣的。', a: '錯誤'}];
+  for(let i=0; i<25; i++) {
+    let t = tf[Math.floor(Math.random() * tf.length)], wrong1 = t.a.startsWith('正確') ? '錯誤' : '正確';
+    qs.push({ type: '自然', title: '機關：真理之門', desc: `請判斷這句話是否正確：\n「${t.q}」`, options: [t.a, wrong1, '不一定', '看天氣決定'].sort(() => Math.random() - 0.5), answer: t.a });
+  }
+  return qs.sort(() => Math.random() - 0.5);
+};
+
+const App = () => {
+  const [gameState, setGameState] = useState('start'); // start, diff_select, intro, playing, minigame_..., boss_warning, final_boss, gameover_..., victory
+  const [subject, setSubject] = useState(null); // 'math' or 'science'
+  const [difficulty, setDifficulty] = useState('normal'); // 'easy', 'normal', 'hard', 'fun'
   
-  <script src="https://cdn.tailwindcss.com"></script>
-  
-  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
-  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
-  
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-</head>
-<body class="bg-gray-950 text-white m-0 p-0 h-screen w-screen overflow-hidden">
-  
-  <div id="root" class="h-full w-full"></div>
+  const [questions, setQuestions] = useState([]);
+  const [currentQIndex, setCurrentQIndex] = useState(0);
+  const [lives, setLives] = useState(3);
+  const [timeLeft, setTimeLeft] = useState(60);
+  const [message, setMessage] = useState('');
+  const [isShaking, setIsShaking] = useState(false);
 
-  <script type="text/babel">
-    const { useState, useEffect, useCallback } = React;
+  // 小遊戲狀態
+  const [minigameResult, setMinigameResult] = useState(null);
+  const [lilyGameData, setLilyGameData] = useState(null);
+  const [sawyerPlayerNumber, setSawyerPlayerNumber] = useState('');
+  const [sawyerPhase, setSawyerPhase] = useState('input');
+  const [doeyRound, setDoeyRound] = useState(1);
+  const [doeyTimeLeft, setDoeyTimeLeft] = useState(3000);
+  const [doeyBottles, setDoeyBottles] = useState([]);
 
-    // --- 100 題題庫生成 ---
-    const generateQuestionPool = () => {
-      let qs = [];
-      
-      for(let i=0; i<30; i++) {
-        let step = Math.floor(Math.random() * 5) + 2;
-        let start = Math.floor(Math.random() * 10) + 1;
-        let seq = [start, start+step, start+step*2, start+step*3];
-        let ans = start+step*4;
-        qs.push({
-          type: '數字', title: `機關：數字密碼鎖`,
-          desc: `找出數字的規律，輸入下一個號碼：\n ${seq.join(' ➔ ')} ➔ ❓`,
-          options: [ans, ans + 1, ans - 1, ans + step].sort(() => Math.random() - 0.5), answer: ans
-        });
-      }
+  // 1006 Boss 狀態
+  const [bossHp, setBossHp] = useState(15);
+  const [bossTimeLeft, setBossTimeLeft] = useState(15000); 
+  const [bossGrid, setBossGrid] = useState(Array(12).fill(null));
 
-      const shapes = ['⬛', '◯', '△', '⭐', '❤️', '🔷'];
-      for(let i=0; i<20; i++) {
-        let s1 = shapes[Math.floor(Math.random()*shapes.length)];
-        let s2 = shapes[Math.floor(Math.random()*shapes.length)];
-        while(s1 === s2) s2 = shapes[Math.floor(Math.random()*shapes.length)];
-        qs.push({
-          type: '圖形', title: `機關：重組生產線`,
-          desc: `依照圖形排列的規律，找出下一個：\n ${s1} ${s2} ${s1} ${s2} ${s1} ❓`,
-          options: [s2, s1, '❓', '❌'].sort(() => Math.random() - 0.5), answer: s2
-        });
-      }
+  // 1. 選擇科目
+  const handleSubjectSelect = (sub) => {
+    setSubject(sub);
+    setGameState('diff_select');
+  };
 
-      for(let i=0; i<25; i++) {
-        let base = Math.floor(Math.random() * 3) + 3; 
-        let extra = base - 1; 
-        let qNum = Math.floor(Math.random() * 5) + 4; 
-        let ans = base + (qNum - 1) * extra;
-        qs.push({
-          type: '火柴', title: `機關：長腿媽咪的挑戰`,
-          desc: `排 1 個圖形要 ${base} 根火柴，連排 2 個要 ${base + extra} 根。\n請問連排 ${qNum} 個需要幾根火柴？`,
-          options: [ans, ans + 1, ans - 1, ans + extra].sort(() => Math.random() - 0.5), answer: ans
-        });
-      }
+  // 2. 選擇難度並開始
+  const startGame = (diff) => {
+    setDifficulty(diff);
+    const pool = subject === 'math' ? generateMathQuestionPool() : generateScienceQuestionPool();
+    setQuestions(pool.slice(0, 10)); 
+    setCurrentQIndex(0);
+    setMinigameResult(null);
 
-      for(let i=0; i<25; i++) {
-        let w = Math.floor(Math.random() * 5) + 5; 
-        let h = Math.floor(Math.random() * 3) + 2; 
-        let count = Math.floor(Math.random() * 4) + 3; 
-        let ans = 2 * (count * w) + 2 * h; 
-        qs.push({
-          type: '周長', title: `機關：裁縫室的門鎖`,
-          desc: `長方形紙片長 ${w} 公分、寬 ${h} 公分。\n將 ${count} 張紙片「沿著寬邊」排成一長條，周長是多少公分？`,
-          options: [ans, ans + h, ans - h, ans + 2*w].sort(() => Math.random() - 0.5), answer: ans
-        });
-      }
+    // 依據難度設定初始值
+    if (diff === 'easy') { setLives(5); setTimeLeft(90); }
+    else if (diff === 'normal') { setLives(3); setTimeLeft(60); }
+    else if (diff === 'hard') { setLives(1); setTimeLeft(40); }
+    else if (diff === 'fun') { setLives(99); setTimeLeft(60); } // 好玩模式
 
-      return qs.sort(() => Math.random() - 0.5);
-    };
+    setGameState('intro');
+  };
 
-    const INITIAL_TIME = 60; 
-
-    const App = () => {
-      const [gameState, setGameState] = useState('start'); 
-      const [questions, setQuestions] = useState([]);
-      const [currentQIndex, setCurrentQIndex] = useState(0);
-      const [lives, setLives] = useState(3);
-      const [timeLeft, setTimeLeft] = useState(INITIAL_TIME);
-      const [message, setMessage] = useState('');
-      const [isShaking, setIsShaking] = useState(false);
-
-      const [minigameResult, setMinigameResult] = useState(null);
-      const [lilyGameData, setLilyGameData] = useState(null);
-      const [sawyerPlayerNumber, setSawyerPlayerNumber] = useState('');
-      const [sawyerPhase, setSawyerPhase] = useState('input');
-      const [doeyRound, setDoeyRound] = useState(1);
-      const [doeyTimeLeft, setDoeyTimeLeft] = useState(3000);
-      const [doeyBottles, setDoeyBottles] = useState([]);
-
-      const [bossHp, setBossHp] = useState(15);
-      const [bossTimeLeft, setBossTimeLeft] = useState(15000); 
-      const [bossGrid, setBossGrid] = useState(Array(12).fill(null));
-
-      const startGame = () => {
-        const pool = generateQuestionPool();
-        setQuestions(pool.slice(0, 10)); 
-        setCurrentQIndex(0);
-        setLives(3);
-        setTimeLeft(INITIAL_TIME);
-        setGameState('intro');
-        setMinigameResult(null);
-      };
-
-      useEffect(() => {
-        let timer;
-        if (['playing', 'minigame_coin', 'minigame_lily', 'minigame_sawyer', 'minigame_doey'].includes(gameState) && timeLeft > 0) {
-          timer = setInterval(() => {
-            setTimeLeft(prev => {
-              if (prev <= 1) { setGameState('gameover_catnap'); return 0; }
-              return prev - 1;
-            });
-          }, 1000);
-        }
-        return () => clearInterval(timer);
-      }, [gameState, timeLeft]);
-
-      useEffect(() => {
-        let doeyTimer;
-        if (gameState === 'minigame_doey' && !minigameResult) {
-          doeyTimer = setInterval(() => {
-            setDoeyTimeLeft(prev => {
-              if (prev <= 100) return 0;
-              return prev - 100;
-            });
-          }, 100);
-        }
-        return () => clearInterval(doeyTimer);
-      }, [gameState, minigameResult]);
-
-      useEffect(() => {
-        if (gameState === 'minigame_doey' && doeyTimeLeft === 0 && !minigameResult) {
-          setGameState('gameover_doey');
-        }
-      }, [doeyTimeLeft, gameState, minigameResult]);
-
-      const spawnBossGrid = useCallback(() => {
-        const newGrid = Array(12).fill(null);
-        const pos1006 = Math.floor(Math.random() * 12);
-        newGrid[pos1006] = '1006'; 
-
-        const trapCount = Math.floor(Math.random() * 4) + 3; 
-        const trapTypes = ['doey', 'catnap', 'huggy', 'lily', 'sawyer'];
-        
-        for(let i=0; i<trapCount; i++) {
-           let trapPos = Math.floor(Math.random() * 12);
-           while(newGrid[trapPos] !== null) {
-               trapPos = Math.floor(Math.random() * 12);
-           }
-           newGrid[trapPos] = trapTypes[Math.floor(Math.random() * trapTypes.length)];
-        }
-        setBossGrid(newGrid);
-      }, []);
-
-      useEffect(() => {
-        if (gameState === 'boss_warning') {
-          const t = setTimeout(() => {
-            setGameState('final_boss');
-            setBossHp(15);
-            setBossTimeLeft(15000); 
-            spawnBossGrid();
-          }, 3500);
-          return () => clearTimeout(t);
-        }
-      }, [gameState, spawnBossGrid]);
-
-      useEffect(() => {
-        let bossTimer;
-        let gridTimer;
-        if (gameState === 'final_boss') {
-          bossTimer = setInterval(() => {
-            setBossTimeLeft(prev => {
-              if (prev <= 100) return 0;
-              return prev - 100;
-            });
-          }, 100);
-
-          gridTimer = setInterval(() => {
-            spawnBossGrid();
-          }, 800);
-        }
-        return () => { clearInterval(bossTimer); clearInterval(gridTimer); };
-      }, [gameState, spawnBossGrid]);
-
-      useEffect(() => {
-        if (gameState === 'final_boss' && bossTimeLeft === 0 && bossHp > 0) {
-          setGameState('gameover_1006');
-        }
-      }, [bossTimeLeft, gameState, bossHp]);
-
-      const handleBossClick = (item) => {
-        if (!item) return;
-
-        if (item === '1006') {
-          setBossHp(prev => {
-            if (prev <= 1) {
-              setGameState('victory'); 
-              return 0;
-            }
-            return prev - 1;
-          });
-          spawnBossGrid(); 
-        } 
-        else if (item === 'huggy' || item === 'lily') {
-          setGameState(item === 'huggy' ? 'gameover_huggy' : 'gameover_lily');
-        } 
-        else if (item === 'doey') {
-          setGameState('gameover_doey');
-        } 
-        else if (item === 'catnap') {
-          setIsShaking(true);
-          setTimeout(() => setIsShaking(false), 500);
-          setBossTimeLeft(prev => Math.max(0, prev - 3000)); 
-          spawnBossGrid();
-        } 
-        else if (item === 'sawyer') {
-          spawnBossGrid(); 
-        }
-      };
-
-      const applyTimePenalty = (penalty) => {
-        setIsShaking(true);
-        setTimeout(() => setIsShaking(false), 500);
+  // 全域計時器
+  useEffect(() => {
+    let timer;
+    if (['playing', 'minigame_coin', 'minigame_lily', 'minigame_sawyer', 'minigame_doey'].includes(gameState) && timeLeft > 0) {
+      timer = setInterval(() => {
         setTimeLeft(prev => {
-          const newTime = prev - penalty;
-          if (newTime <= 0) { setGameState('gameover_catnap'); return 0; }
-          return newTime;
+          if (prev <= 1 && difficulty !== 'fun') { setGameState('gameover_catnap'); return 0; }
+          if (prev <= 1 && difficulty === 'fun') return 0; // 好玩模式就算沒時間也不會Game Over
+          return prev - 1;
         });
-      };
+      }, 1000);
+    }
+    return () => clearInterval(timer);
+  }, [gameState, timeLeft, difficulty]);
 
-      const generateLilyGame = () => {
-        const colors = [{name: '紅色', e: '🔴'}, {name: '藍色', e: '🔵'}, {name: '黃色', e: '🟡'}, {name: '綠色', e: '🟢'}];
-        const animals = [{name: '小熊', e: '🐻'}, {name: '兔兔', e: '🐰'}, {name: '小貓', e: '🐱'}, {name: '小狗', e: '🐶'}];
-        const targetColor = colors[Math.floor(Math.random() * colors.length)];
-        const targetAnimal = animals[Math.floor(Math.random() * animals.length)];
-        const targetEmoji = `${targetColor.e}${targetAnimal.e}`;
-        let options = [{ emoji: targetEmoji, isCorrect: true }];
-        while (options.length < 4) {
-          const c = colors[Math.floor(Math.random() * colors.length)];
-          const a = animals[Math.floor(Math.random() * animals.length)];
-          const combo = `${c.e}${a.e}`;
-          if (!options.some(opt => opt.emoji === combo)) options.push({ emoji: combo, isCorrect: false });
-        }
-        setLilyGameData({ desc: `${targetColor.name}的${targetAnimal.name}`, options: options.sort(() => Math.random() - 0.5) });
-      };
+  // Doey 小遊戲極速計時器
+  useEffect(() => {
+    let doeyTimer;
+    if (gameState === 'minigame_doey' && !minigameResult) {
+      doeyTimer = setInterval(() => {
+        setDoeyTimeLeft(prev => {
+          if (prev <= 100) return 0;
+          return prev - 100;
+        });
+      }, 100);
+    }
+    return () => clearInterval(doeyTimer);
+  }, [gameState, minigameResult]);
 
-      const generateDoeyBottles = () => {
-        let bottles = Array(5).fill({ isBlue: false });
-        bottles.push({ isBlue: true });
-        setDoeyBottles(bottles.sort(() => Math.random() - 0.5));
-        setDoeyTimeLeft(3000); 
-      };
+  useEffect(() => {
+    if (gameState === 'minigame_doey' && doeyTimeLeft === 0 && !minigameResult) {
+      if (difficulty === 'fun') {
+        setMinigameResult({ status: 'win', msg: '時間到了！但好玩模式下 DogDay 放過你了！' });
+      } else {
+        setGameState('gameover_doey');
+      }
+    }
+  }, [doeyTimeLeft, gameState, minigameResult, difficulty]);
 
-      const triggerMiniGame = () => {
-        const rand = Math.random();
-        if (rand < 0.25) setGameState('minigame_coin');
-        else if (rand < 0.50) { generateLilyGame(); setGameState('minigame_lily'); }
-        else if (rand < 0.75) { setSawyerPhase('input'); setSawyerPlayerNumber(''); setGameState('minigame_sawyer'); }
-        else { setDoeyRound(1); generateDoeyBottles(); setGameState('minigame_doey'); }
-      };
+  // 1006 Boss 邏輯
+  const spawnBossGrid = useCallback(() => {
+    const newGrid = Array(12).fill(null);
+    newGrid[Math.floor(Math.random() * 12)] = '1006'; 
+    const trapTypes = ['doey', 'catnap', 'huggy', 'lily', 'sawyer'];
+    for(let i=0; i<Math.floor(Math.random() * 4) + 3; i++) {
+       let trapPos = Math.floor(Math.random() * 12);
+       while(newGrid[trapPos] !== null) trapPos = Math.floor(Math.random() * 12);
+       newGrid[trapPos] = trapTypes[Math.floor(Math.random() * trapTypes.length)];
+    }
+    setBossGrid(newGrid);
+  }, []);
 
-      const handleAnswer = (selected) => {
-        const currentQuestion = questions[currentQIndex];
-        if (selected === currentQuestion.answer) {
-          setTimeLeft(prev => prev + 60); 
-          setMessage('✅ 破解成功！獲得氧氣瓶 (+60秒) 🫙💨');
-          
-          setTimeout(() => {
-            setMessage('');
-            if (currentQIndex === 9) {
-              setGameState('boss_warning'); 
-            } else if ((currentQIndex + 1) % 2 === 0) {
-              triggerMiniGame(); 
-            } else {
-              setCurrentQIndex(prev => prev + 1);
-            }
-          }, 1500);
+  useEffect(() => {
+    if (gameState === 'boss_warning') {
+      const t = setTimeout(() => {
+        setGameState('final_boss'); 
+        setBossHp(difficulty === 'easy' ? 10 : 15); 
+        setBossTimeLeft(difficulty === 'hard' ? 10000 : (difficulty === 'easy' ? 20000 : 15000)); 
+        spawnBossGrid();
+      }, 3500);
+      return () => clearTimeout(t);
+    }
+  }, [gameState, spawnBossGrid, difficulty]);
 
-        } else {
-          setLives((prev) => prev - 1);
-          setIsShaking(true);
-          setTimeout(() => setIsShaking(false), 500);
-          
-          if (lives - 1 <= 0) {
-            setGameState(Math.random() < 0.5 ? 'gameover_huggy' : 'gameover_lily');
-          } else {
-            setMessage('⚠️ 密碼錯誤！失去一顆愛心...');
-            setTimeout(() => setMessage(''), 2000);
-          }
-        }
-      };
+  useEffect(() => {
+    let bossTimer, gridTimer;
+    if (gameState === 'final_boss') {
+      bossTimer = setInterval(() => { setBossTimeLeft(prev => prev <= 100 ? 0 : prev - 100); }, 100);
+      gridTimer = setInterval(() => { spawnBossGrid(); }, difficulty === 'hard' ? 600 : 800);
+    }
+    return () => { clearInterval(bossTimer); clearInterval(gridTimer); };
+  }, [gameState, spawnBossGrid, difficulty]);
 
-      const handleCoinGuess = (guess) => {
-        const result = Math.random() < 0.5 ? '正面' : '反面';
-        if (guess === result) setMinigameResult({ status: 'win', msg: `硬幣是 ${result}！你猜對了！` });
-        else { setMinigameResult({ status: 'lose', msg: `硬幣是 ${result}！扣除 30 秒！` }); applyTimePenalty(30); }
-      };
+  useEffect(() => { 
+    if (gameState === 'final_boss' && bossTimeLeft === 0 && bossHp > 0) {
+      if (difficulty === 'fun') setGameState('victory'); // 好玩模式沒打完也送過關
+      else setGameState('gameover_1006'); 
+    }
+  }, [bossTimeLeft, gameState, bossHp, difficulty]);
 
-      const handleLilyChoice = (isCorrect) => {
-        if (isCorrect) setMinigameResult({ status: 'win', msg: 'Lily 很開心：「謝謝你幫我找到！」' });
-        else { setMinigameResult({ status: 'lose', msg: 'Lily 生氣了：「這不是我要的玩偶！」扣除 30 秒！' }); applyTimePenalty(30); }
-      };
+  const handleBossClick = (item) => {
+    if (!item) return;
+    if (item === '1006') {
+      setBossHp(prev => { if (prev <= 1) { setGameState('victory'); return 0; } return prev - 1; });
+      spawnBossGrid(); 
+    } 
+    else if (item === 'huggy' || item === 'lily') {
+      if (difficulty === 'fun') spawnBossGrid(); // 好玩模式點錯不懲罰
+      else setGameState(item === 'huggy' ? 'gameover_huggy' : 'gameover_lily');
+    }
+    else if (item === 'doey') {
+      if (difficulty === 'fun') spawnBossGrid();
+      else setGameState('gameover_doey');
+    }
+    else if (item === 'catnap') { 
+      setIsShaking(true); setTimeout(() => setIsShaking(false), 500); 
+      if (difficulty !== 'fun') setBossTimeLeft(prev => Math.max(0, prev - 3000)); 
+      spawnBossGrid(); 
+    } 
+    else if (item === 'sawyer') spawnBossGrid(); 
+  };
 
-      const handleSawyerSubmit = () => {
-        const num = parseInt(sawyerPlayerNumber, 10);
-        if (isNaN(num) || num < 1 || num > 100) return;
-        const doctorWins = Math.random() < 0.35;
-        let guesses = [];
-        if (doctorWins) {
-          guesses.push(num);
-          while(guesses.length < 3) { let r = Math.floor(Math.random() * 100) + 1; if (!guesses.includes(r)) guesses.push(r); }
-        } else {
-          while(guesses.length < 3) { let r = Math.floor(Math.random() * 100) + 1; if (r !== num && !guesses.includes(r)) guesses.push(r); }
-        }
-        guesses.sort(() => Math.random() - 0.5);
-        setSawyerPhase('result');
-        if (doctorWins) { setMinigameResult({ status: 'lose', msg: `索耶博士笑了：「是 ${num}！」扣除 30 秒！` }); applyTimePenalty(30); }
-        else setMinigameResult({ status: 'win', msg: `索耶博士：「是 ${guesses.join(', ')} 嗎？」... 猜錯了！你守住了大腦！` });
-      };
+  const applyTimePenalty = (penalty) => {
+    if (difficulty === 'fun') return; // 好玩模式免除時間懲罰
+    setIsShaking(true); setTimeout(() => setIsShaking(false), 500);
+    setTimeLeft(prev => { const newTime = prev - penalty; if (newTime <= 0) { setGameState('gameover_catnap'); return 0; } return newTime; });
+  };
 
-      const handleDoeyClick = (isBlue) => {
-        if (!isBlue) setGameState('gameover_doey');
-        else {
-          if (doeyRound >= 3) setMinigameResult({ status: 'win', msg: '連續三次命中！Doey 被完全冰凍！' });
-          else { setDoeyRound(prev => prev + 1); generateDoeyBottles(); }
-        }
-      };
+  // 小遊戲產生器
+  const generateLilyGame = () => {
+    const colors = [{name: '紅色', e: '🔴'}, {name: '藍色', e: '🔵'}, {name: '黃色', e: '🟡'}, {name: '綠色', e: '🟢'}];
+    const animals = [{name: '小熊', e: '🐻'}, {name: '兔兔', e: '🐰'}, {name: '小貓', e: '🐱'}, {name: '小狗', e: '🐶'}];
+    const targetColor = colors[Math.floor(Math.random() * colors.length)], targetAnimal = animals[Math.floor(Math.random() * animals.length)];
+    let options = [{ emoji: `${targetColor.e}${targetAnimal.e}`, isCorrect: true }];
+    while (options.length < 4) {
+      const combo = `${colors[Math.floor(Math.random() * colors.length)].e}${animals[Math.floor(Math.random() * animals.length)].e}`;
+      if (!options.some(opt => opt.emoji === combo)) options.push({ emoji: combo, isCorrect: false });
+    }
+    setLilyGameData({ desc: `${targetColor.name}的${targetAnimal.name}`, options: options.sort(() => Math.random() - 0.5) });
+  };
 
-      const nextQuestionFromMinigame = () => {
-        setMinigameResult(null);
-        setCurrentQIndex(prev => prev + 1);
-        setGameState('playing');
-      };
+  const generateDoeyBottles = () => {
+    let bottles = Array(5).fill({ isBlue: false }); bottles.push({ isBlue: true });
+    setDoeyBottles(bottles.sort(() => Math.random() - 0.5)); setDoeyTimeLeft(difficulty === 'hard' ? 2000 : 3000); 
+  };
 
-      const renderStart = () => (
-        <div className="flex flex-col items-center justify-center h-full space-y-8 text-center animate-pulse relative z-10">
-          <h1 className="text-5xl md:text-6xl font-black text-red-600 drop-shadow-[0_0_15px_rgba(255,0,0,0.8)] tracking-widest">
-            PLAYTIME CO.<br/><span className="text-3xl text-white">終極逃脫</span>
-          </h1>
-          <p className="text-gray-300 text-lg max-w-md bg-black/50 p-4 rounded">
-            氧氣僅有 1 分鐘！答題可獲氧氣。<br/>
-            撐過 10 題密碼鎖，以及所有怪物的突發攻擊。<br/>
-            如果你能活到最後... <span className="text-red-500 font-bold">「祂」在等你。</span>
-          </p>
-          <button onClick={startGame} className="px-8 py-4 bg-red-700 hover:bg-red-600 text-white font-bold rounded-lg text-xl shadow-[0_0_15px_rgba(220,38,38,0.6)]">進入工廠</button>
+  const triggerMiniGame = () => {
+    if (currentQIndex === 1) setGameState('minigame_coin');
+    else if (currentQIndex === 3) { generateLilyGame(); setGameState('minigame_lily'); }
+    else if (currentQIndex === 5) { setSawyerPhase('input'); setSawyerPlayerNumber(''); setGameState('minigame_sawyer'); }
+    else if (currentQIndex === 7) { setDoeyRound(1); generateDoeyBottles(); setGameState('minigame_doey'); }
+  };
+
+  // 答題處理邏輯
+  const handleAnswer = (selected) => {
+    const currentQuestion = questions[currentQIndex];
+    const isCorrect = selected === currentQuestion.answer;
+
+    // 🌟 好玩模式專屬邏輯：不管對錯都給答案並加 15 秒
+    if (difficulty === 'fun') {
+      setTimeLeft(prev => prev + 15);
+      if (isCorrect) {
+        setMessage(`🎉 答對了！答案是「${currentQuestion.answer}」\n(獲得氧氣 +15秒)`);
+      } else {
+        setMessage(`沒關係！這題的正確答案是「${currentQuestion.answer}」\n(獲得氧氣 +15秒)`);
+      }
+      setTimeout(() => {
+        setMessage('');
+        if (currentQIndex === 9) setGameState('boss_warning'); 
+        else if ((currentQIndex + 1) % 2 === 0) triggerMiniGame(); 
+        else setCurrentQIndex(prev => prev + 1);
+      }, 2500); // 延長提示顯示時間方便學習
+      return;
+    }
+
+    // 正常難度邏輯
+    if (isCorrect) {
+      const bonus = difficulty === 'hard' ? 30 : 60;
+      setTimeLeft(prev => prev + bonus); 
+      setMessage(`✅ 破解成功！獲得氧氣瓶 (+${bonus}秒)`);
+      setTimeout(() => {
+        setMessage('');
+        if (currentQIndex === 9) setGameState('boss_warning'); 
+        else if ((currentQIndex + 1) % 2 === 0) triggerMiniGame(); 
+        else setCurrentQIndex(prev => prev + 1);
+      }, 1500);
+    } else {
+      setLives((prev) => prev - 1); setIsShaking(true); setTimeout(() => setIsShaking(false), 500);
+      if (lives - 1 <= 0) {
+        setGameState(Math.random() < 0.5 ? 'gameover_huggy' : 'gameover_lily');
+      } else { 
+        setMessage(`⚠️ 錯誤！失去一顆愛心...`); 
+        setTimeout(() => setMessage(''), 2000); 
+      }
+    }
+  };
+
+  // 小遊戲互動處理
+  const handleCoinGuess = (guess) => {
+    const result = Math.random() < 0.5 ? '正面' : '反面';
+    if (guess === result) setMinigameResult({ status: 'win', msg: `硬幣是 ${result}！你猜對了！` });
+    else { 
+      setMinigameResult({ status: 'lose', msg: `硬幣是 ${result}！${difficulty==='fun' ? '好玩模式不扣秒！' : '扣除 30 秒！'}` }); 
+      applyTimePenalty(30); 
+    }
+  };
+
+  const handleLilyChoice = (isCorrect) => {
+    if (isCorrect) setMinigameResult({ status: 'win', msg: 'Lily 很開心：「謝謝你幫我找到！」' });
+    else { 
+      setMinigameResult({ status: 'lose', msg: `Lily 生氣了！${difficulty==='fun' ? '但她放過了你！' : '扣除 30 秒氧氣！'}` }); 
+      applyTimePenalty(30); 
+    }
+  };
+
+  const handleSawyerSubmit = () => {
+    const num = parseInt(sawyerPlayerNumber, 10);
+    if (isNaN(num) || num < 1 || num > 100) return;
+    const doctorWins = Math.random() < 0.35; let guesses = [];
+    if (doctorWins) { guesses.push(num); while(guesses.length < 3) { let r = Math.floor(Math.random() * 100) + 1; if (!guesses.includes(r)) guesses.push(r); } } 
+    else { while(guesses.length < 3) { let r = Math.floor(Math.random() * 100) + 1; if (r !== num && !guesses.includes(r)) guesses.push(r); } }
+    guesses.sort(() => Math.random() - 0.5); setSawyerPhase('result');
+    if (doctorWins) { 
+      setMinigameResult({ status: 'lose', msg: `索耶博士笑了：「是 ${num}！」\n${difficulty==='fun'?'可惜好玩模式不扣秒！':'扣除 30 秒！'}` }); 
+      applyTimePenalty(30); 
+    }
+    else setMinigameResult({ status: 'win', msg: `索耶博士：「是 ${guesses.join(', ')} 嗎？」... 猜錯了！你守住了大腦！` });
+  };
+
+  const handleDoeyClick = (isBlue) => {
+    if (!isBlue) {
+      if (difficulty === 'fun') setMinigameResult({ status: 'lose', msg: '點錯了！但在好玩模式下 DogDay 給你機會！' });
+      else setGameState('gameover_doey');
+    } else {
+      if (doeyRound >= 3) setMinigameResult({ status: 'win', msg: '連續三次命中！DogDay (Doey) 被完全冰凍！' });
+      else { setDoeyRound(prev => prev + 1); generateDoeyBottles(); }
+    }
+  };
+
+  const nextQuestionFromMinigame = () => { setMinigameResult(null); setCurrentQIndex(prev => prev + 1); setGameState('playing'); };
+
+  // --- 畫面渲染 ---
+  const renderStart = () => (
+    <div className="flex flex-col items-center justify-center h-full space-y-6 text-center animate-pulse relative z-10 w-full px-4">
+      <h1 className="text-5xl md:text-6xl font-black text-red-600 drop-shadow-[0_0_15px_rgba(255,0,0,0.8)] tracking-widest leading-tight">
+        PLAYTIME CO.<br/><span className="text-3xl md:text-4xl text-white">終極逃脫</span>
+      </h1>
+      <p className="text-gray-300 text-lg max-w-md bg-black/60 p-4 rounded-xl border border-gray-700 shadow-xl">
+        首先，請選擇你要挑戰的門戶：
+      </p>
+      <div className="flex flex-col md:flex-row space-y-4 md:space-y-0 md:space-x-6 mt-4 w-full max-w-md md:max-w-xl">
+        <button onClick={() => handleSubjectSelect('math')} className="flex-1 py-6 bg-blue-700 hover:bg-blue-600 text-white font-black rounded-xl text-2xl shadow-[0_0_20px_rgba(29,78,216,0.6)] transition transform hover:-translate-y-2 border-b-4 border-blue-900 active:border-b-0 active:translate-y-0">
+          📐 數學密碼
+        </button>
+        <button onClick={() => handleSubjectSelect('science')} className="flex-1 py-6 bg-emerald-700 hover:bg-emerald-600 text-white font-black rounded-xl text-2xl shadow-[0_0_20px_rgba(4,120,87,0.6)] transition transform hover:-translate-y-2 border-b-4 border-emerald-900 active:border-b-0 active:translate-y-0">
+          🔬 自然科學
+        </button>
+      </div>
+    </div>
+  );
+
+  const renderDiffSelect = () => (
+    <div className="flex flex-col items-center justify-center h-full space-y-6 text-center relative z-10 w-full px-4">
+      <h2 className="text-4xl font-black text-white mb-4">請選擇難度</h2>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-2xl">
+        <button onClick={() => startGame('easy')} className="p-6 bg-green-700 hover:bg-green-600 rounded-xl text-left border-b-4 border-green-900 active:translate-y-1 transition">
+          <div className="text-3xl font-bold text-white mb-2">🟢 簡單模式</div>
+          <div className="text-green-200">初始 90 秒氧氣，擁有 5 顆愛心。<br/>Boss 血量較低，適合新手。</div>
+        </button>
+        <button onClick={() => startGame('normal')} className="p-6 bg-blue-700 hover:bg-blue-600 rounded-xl text-left border-b-4 border-blue-900 active:translate-y-1 transition">
+          <div className="text-3xl font-bold text-white mb-2">🔵 普通模式</div>
+          <div className="text-blue-200">標準的 60 秒氧氣，3 顆愛心。<br/>原汁原味的恐怖挑戰。</div>
+        </button>
+        <button onClick={() => startGame('hard')} className="p-6 bg-red-700 hover:bg-red-600 rounded-xl text-left border-b-4 border-red-900 active:translate-y-1 transition">
+          <div className="text-3xl font-bold text-white mb-2">🔴 困難模式</div>
+          <div className="text-red-200">初始僅 40 秒，只有 1 顆愛心！<br/>答錯即死，反應時間更短！</div>
+        </button>
+        <button onClick={() => startGame('fun')} className="p-6 bg-yellow-600 hover:bg-yellow-500 rounded-xl text-left border-b-4 border-yellow-800 active:translate-y-1 transition shadow-[0_0_20px_rgba(250,204,21,0.5)]">
+          <div className="text-3xl font-bold text-white mb-2">🟨 好玩模式 (學習用)</div>
+          <div className="text-yellow-100">無限生命，免除死亡懲罰。<br/><span className="font-bold underline">答對答錯皆會公布答案並 +15秒！</span></div>
+        </button>
+      </div>
+    </div>
+  );
+
+  const renderIntro = () => (
+    <div className="flex flex-col items-center justify-center h-full space-y-6 max-w-2xl mx-auto p-6 bg-gray-900 bg-opacity-90 rounded-xl border border-red-900 relative z-10">
+      <p className="text-xl text-red-400 font-bold animate-pulse">「嘶嘶嘶......」</p>
+      <p className="text-lg text-gray-200 leading-relaxed">催眠紅霧開始蔓延...</p>
+      <ul className="text-lg text-gray-300 leading-relaxed list-disc list-inside text-left space-y-2">
+        {difficulty === 'fun' ? (
+          <>
+            <li>你選擇了 <span className="text-yellow-400 font-bold">好玩模式</span>！</li>
+            <li>盡情猜測吧！不管答對答錯，系統都會告訴你正確解答，並補充 15 秒氧氣。</li>
+            <li>怪物小遊戲的懲罰已關閉，享受劇情吧！</li>
+          </>
+        ) : (
+          <>
+            <li>氧氣與愛心有限，答對機關才能獲得氧氣補充。</li>
+            <li>每兩題固定觸發一個<span className="text-red-400 font-bold">致命小遊戲</span>。</li>
+            <li>如果你能撐到最後... 1006 正在等你。</li>
+          </>
+        )}
+      </ul>
+      <button onClick={() => setGameState('playing')} className="px-8 py-4 bg-yellow-600 hover:bg-yellow-500 text-white font-bold rounded-lg text-xl mt-4 shadow-lg transition transform hover:scale-105">開始逃亡 ➔</button>
+    </div>
+  );
+
+  const renderPlaying = () => {
+    const q = questions[currentQIndex];
+    if (!q) return null;
+    return (
+      <div className="flex flex-col items-center justify-center h-full w-full max-w-3xl mx-auto p-4 relative z-10">
+        <div className={`bg-gray-800 p-8 rounded-xl border-2 w-full shadow-2xl ${subject === 'math' ? 'border-blue-600' : 'border-emerald-600'}`}>
+          <div className="flex justify-between items-center border-b border-gray-700 pb-2 mb-6">
+            <h2 className={`text-3xl font-bold ${subject === 'math' ? 'text-blue-300' : 'text-emerald-300'}`}>{q.title}</h2>
+            <span className="text-gray-500 font-bold px-3 py-1 bg-black rounded-full text-sm">{subject === 'math' ? '數學' : '自然'}</span>
+          </div>
+          <p className="text-gray-100 mb-8 text-2xl leading-relaxed whitespace-pre-line bg-black/50 p-6 rounded-lg">{q.desc}</p>
+          <div className="grid grid-cols-2 gap-4">
+            {q.options.map((opt, i) => (
+              <button key={i} onClick={() => handleAnswer(opt)} disabled={!!message} className="p-4 bg-gray-700 hover:bg-gray-600 text-xl md:text-2xl font-bold rounded-lg border-b-4 border-gray-900 active:translate-y-1 text-white disabled:opacity-50">
+                {opt}
+              </button>
+            ))}
+          </div>
         </div>
-      );
+      </div>
+    );
+  };
 
-      const renderIntro = () => (
-        <div className="flex flex-col items-center justify-center h-full space-y-6 max-w-2xl mx-auto p-6 bg-gray-900 bg-opacity-90 rounded-xl border border-red-900 relative z-10">
-          <p className="text-xl text-red-400 font-bold animate-pulse">「嘶嘶嘶......」</p>
-          <p className="text-lg text-gray-200 leading-relaxed">催眠紅霧開始蔓延，氧氣剩餘 <span className="text-yellow-400 font-bold">1 分鐘</span>。</p>
-          <ul className="text-lg text-gray-300 leading-relaxed list-disc list-inside text-left space-y-2">
-            <li>每解開機關，獲得 <b>氧氣瓶 (+60秒)</b>。</li>
-            <li>每兩題觸發一次致命小遊戲。</li>
-          </ul>
-          <button onClick={() => setGameState('playing')} className="px-6 py-3 bg-yellow-600 hover:bg-yellow-500 text-white font-bold rounded mt-4">開始逃亡</button>
+  const renderCoinMinigame = () => (
+    <div className="flex flex-col items-center justify-center h-full w-full max-w-2xl mx-auto p-4 relative z-10">
+      <div className="bg-purple-900/90 p-8 rounded-xl border-4 border-purple-500 w-full text-center">
+        <h2 className="text-4xl text-yellow-400 font-bold mb-4">歡樂小夥伴的遊戲</h2>
+        <div className="text-6xl mb-6">🐶🐱🐷</div>
+        {!minigameResult ? (
+          <>
+            <p className="text-xl text-white mb-8">「我們來玩擲硬幣吧！猜錯的話...就抽走你的氧氣喔！」</p>
+            <div className="flex justify-center space-x-6">
+              <button onClick={() => handleCoinGuess('正面')} className="px-8 py-4 bg-yellow-600 text-white font-bold rounded-full text-2xl border-b-4 border-yellow-800 active:translate-y-1">正面</button>
+              <button onClick={() => handleCoinGuess('反面')} className="px-8 py-4 bg-gray-400 text-gray-900 font-bold rounded-full text-2xl border-b-4 border-gray-600 active:translate-y-1">反面</button>
+            </div>
+          </>
+        ) : (
+          <div className="animate-fade-in whitespace-pre-line">
+            <p className={`text-2xl font-bold mb-6 ${minigameResult.status==='win'?'text-green-400':'text-red-400'}`}>{minigameResult.msg}</p>
+            <button onClick={nextQuestionFromMinigame} className="px-6 py-3 bg-blue-600 text-white font-bold rounded text-xl">繼續逃亡 ➔</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  const renderLilyMinigame = () => (
+    <div className="flex flex-col items-center justify-center h-full w-full max-w-2xl mx-auto p-4 relative z-10">
+      <div className="bg-pink-900/90 p-8 rounded-xl border-4 border-pink-400 w-full text-center">
+        <h2 className="text-4xl text-pink-300 font-bold mb-4">Lily 的扮家家酒</h2>
+        <div className="text-6xl mb-6">👧🌸</div>
+        {!minigameResult && lilyGameData ? (
+          <>
+            <p className="text-xl text-white mb-6 bg-black/40 p-4 rounded-lg">找出 <span className="text-yellow-300 font-bold text-2xl">【{lilyGameData.desc}】</span> 的玩偶！</p>
+            <div className="grid grid-cols-2 gap-4">
+              {lilyGameData.options.map((opt, i) => (<button key={i} onClick={() => handleLilyChoice(opt.isCorrect)} className="p-6 bg-gray-800 text-5xl border-2 border-pink-500 hover:scale-105 transition-transform">{opt.emoji}</button>))}
+            </div>
+          </>
+        ) : (
+          <div className="animate-fade-in"><p className={`text-2xl font-bold mb-6 ${minigameResult?.status==='win'?'text-green-400':'text-red-400'}`}>{minigameResult?.msg}</p><button onClick={nextQuestionFromMinigame} className="px-6 py-3 bg-blue-600 text-white font-bold rounded text-xl">趁機逃走 ➔</button></div>
+        )}
+      </div>
+    </div>
+  );
+
+  const renderSawyerMinigame = () => (
+    <div className="flex flex-col items-center justify-center h-full w-full max-w-2xl mx-auto p-4 relative z-10">
+      <div className="bg-emerald-900/90 p-8 rounded-xl border-4 border-emerald-500 w-full text-center">
+        <h2 className="text-4xl text-emerald-300 font-bold mb-4">索耶博士的讀心術</h2>
+        <div className="text-6xl mb-4">👨‍⚕️🧠</div>
+        {sawyerPhase === 'input' ? (
+          <>
+            <p className="text-xl text-white mb-4">想一個 <span className="text-yellow-300 font-bold">1 到 100</span> 的數字...</p>
+            <input type="number" value={sawyerPlayerNumber} onChange={(e) => setSawyerPlayerNumber(e.target.value)} min="1" max="100" className="p-4 text-3xl font-bold rounded-lg text-center mb-6 w-48 text-black outline-none focus:ring-4 focus:ring-emerald-400" placeholder="1~100" />
+            <br/><button onClick={handleSawyerSubmit} className="px-8 py-4 bg-emerald-600 text-white font-bold rounded text-xl border-b-4 border-emerald-800 active:translate-y-1">確認數字</button>
+          </>
+        ) : (
+          <div className="animate-fade-in whitespace-pre-line"><p className={`text-2xl font-bold mb-6 ${minigameResult?.status==='win'?'text-green-400':'text-red-400'}`}>{minigameResult?.msg}</p><button onClick={nextQuestionFromMinigame} className="px-6 py-3 bg-blue-600 text-white font-bold rounded text-xl">快跑 ➔</button></div>
+        )}
+      </div>
+    </div>
+  );
+
+  const renderDoeyMinigame = () => (
+    <div className="flex flex-col items-center justify-center h-full w-full max-w-3xl mx-auto p-4 relative z-10">
+      <div className={`bg-black p-8 rounded-xl border-8 ${doeyTimeLeft < 1000 ? 'border-red-600 animate-pulse' : 'border-orange-600'} w-full text-center`}>
+        <h2 className="text-5xl text-orange-500 font-black mb-2 uppercase italic tracking-widest">DogDay (Doey) 的追殺</h2>
+        <div className="text-3xl text-red-500 font-bold mb-6">「都是你殺掉了他們！」</div>
+        {!minigameResult ? (
+          <>
+            <div className="flex justify-between items-center mb-2 px-4 text-xl font-bold"><span className="text-blue-300">找出【藍色冰塊】🧊</span><span className="text-orange-300">進度: {doeyRound} / 3</span></div>
+            <div className="w-full bg-gray-800 h-6 rounded-full mb-8 border-2 border-gray-600"><div className={`h-full transition-all duration-100 ease-linear ${doeyTimeLeft>1500?'bg-green-500':doeyTimeLeft>500?'bg-yellow-500':'bg-red-600'}`} style={{width: `${(doeyTimeLeft/(difficulty==='hard'?2000:3000))*100}%`}}></div></div>
+            <div className="grid grid-cols-3 gap-6 mb-4">
+              {doeyBottles.map((bottle, idx) => (<button key={idx} onMouseDown={() => handleDoeyClick(bottle.isBlue)} className={`py-8 text-5xl rounded-xl border-b-8 flex items-center justify-center transition-transform active:scale-95 ${bottle.isBlue ? 'bg-blue-600 border-blue-900' : 'bg-red-600 border-red-900'}`}>{bottle.isBlue ? '🧊' : '🧨'}</button>))}
+            </div>
+          </>
+        ) : (
+          <div className="animate-fade-in mt-8"><div className="text-7xl mb-4">🥶</div><p className="text-2xl font-bold mb-6 text-blue-400">{minigameResult.msg}</p><button onClick={nextQuestionFromMinigame} className="px-8 py-4 bg-orange-600 text-white font-bold rounded-lg text-xl">繼續逃跑 ➔</button></div>
+        )}
+      </div>
+    </div>
+  );
+
+  const renderBossWarning = () => (
+    <div className="flex flex-col items-center justify-center h-full space-y-8 text-center bg-red-950/80 animate-pulse relative z-20 w-full px-4 border-y-8 border-red-600">
+        <h1 className="text-7xl font-black text-red-500 drop-shadow-[0_0_20px_rgba(255,0,0,1)]">⚠️ 系統嚴重警告 ⚠️</h1>
+        <h2 className="text-5xl text-white font-bold">實驗體 1006 已甦醒！</h2>
+        <p className="text-3xl text-red-300 mt-4">大門被封鎖，所有怪物正在向你逼近...</p>
+        <p className="text-4xl text-yellow-400 font-black mt-8 animate-bounce">準備迎接最終決戰！</p>
+    </div>
+  );
+
+  const renderFinalBoss = () => (
+    <div className="flex flex-col items-center justify-center h-full w-full max-w-4xl mx-auto p-4 relative z-20">
+      <div className="bg-black p-6 rounded-xl border-8 border-red-800 w-full text-center shadow-[0_0_50px_rgba(255,0,0,0.8)]">
+        <h2 className="text-4xl text-red-500 font-black mb-2 animate-pulse">1006 的終極獵殺</h2>
+        <p className="text-xl text-yellow-300 mb-4 font-bold">
+          {difficulty === 'fun' ? '好玩模式：點擊 🦾 擊碎機械爪！點錯不會死！' : '點擊 🦾 擊碎機械爪 15 次！點到紅炸彈或怪物直接死！'}
+        </p>
+        <div className="mb-2 px-2 flex justify-between items-end">
+          <span className="text-white font-bold text-xl">1006 裝甲: {bossHp}</span>
+          <span className={`text-3xl font-black ${bossTimeLeft < 5000 ? 'text-red-500 animate-bounce' : 'text-yellow-400'}`}>
+            ⏱️ {(bossTimeLeft / 1000).toFixed(1)} 秒
+          </span>
         </div>
-      );
+        <div className="w-full bg-gray-800 h-6 rounded-full mb-6 border-2 border-gray-600 overflow-hidden relative">
+          <div className="h-full bg-red-600 transition-all duration-200" style={{width: `${(bossHp/(difficulty==='easy'?10:15))*100}%`}}></div>
+        </div>
+        <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 sm:gap-4">
+          {bossGrid.map((item, idx) => (
+            <button key={idx} onMouseDown={() => handleBossClick(item)} className={`h-24 sm:h-28 text-5xl sm:text-6xl rounded-xl border-4 flex items-center justify-center transition-transform active:scale-90 ${item === '1006' ? 'bg-red-900 border-red-500 shadow-[0_0_15px_red]' : item ? 'bg-gray-800 border-gray-600' : 'bg-black border-gray-900'}`}>
+              {item === '1006' && '🦾'} {item === 'doey' && '🧨'} {item === 'catnap' && '🐈‍⬛'} {item === 'huggy' && '👹'} {item === 'lily' && '👧'} {item === 'sawyer' && '👨‍⚕️'}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 
-      const renderPlaying = () => {
-        const q = questions[currentQIndex];
-        if (!q) return null;
-        return (
-          <div className="flex flex-col items-center justify-center h-full w-full max-w-3xl mx-auto p-4 relative z-10">
-            <div className="bg-gray-800 p-8 rounded-xl border-2 border-gray-600 w-full shadow-2xl">
-              <h2 className="text-3xl text-blue-300 font-bold mb-6 border-b border-gray-700 pb-2">{q.title}</h2>
-              <p className="text-gray-100 mb-8 text-2xl leading-relaxed whitespace-pre-line bg-black/50 p-6 rounded-lg">{q.desc}</p>
-              <div className="grid grid-cols-2 gap-4">
-                {q.options.map((opt, i) => (
-                  <button key={i} onClick={() => handleAnswer(opt)} disabled={!!message} className="p-4 bg-gray-700 hover:bg-gray-600 text-2xl font-bold rounded-lg border-b-4 border-gray-900 active:translate-y-1 text-white disabled:opacity-50">
-                    {opt}
-                  </button>
-                ))}
-              </div>
+  const renderGameover = (type) => {
+    let title, icon, desc, color;
+    if (type === 'catnap') { title = "深沉睡眠"; icon = "🐈‍⬛💨"; color = "text-red-500"; desc = "氧氣耗盡... 你在睡睡貓的紅霧中沉睡了。"; }
+    else if (type === 'huggy') { title = "YOU ARE DEAD"; icon = "🦷👹🦷"; color = "text-blue-500"; desc = "防線崩潰... 哈吉烏吉抓到你了！"; }
+    else if (type === 'doey') { title = "EATEN ALIVE"; icon = "🐶🩸"; color = "text-orange-600"; desc = "你被 DogDay (Doey) 吃掉了！"; }
+    else if (type === 'lily') { title = "FOUND YOU!"; icon = "👧🔪"; color = "text-pink-500"; desc = "Lily 從天花板降下抓住了你！"; }
+    else if (type === '1006') { title = "ASSIMILATED"; icon = "🦾🩸💀"; color = "text-red-700"; desc = "時間到了... 實驗體 1006 將你撕碎，成為了祂身體的一部分。"; }
+
+    return (
+      <div className="flex flex-col items-center justify-center h-full space-y-8 bg-black relative z-20 w-full px-4 text-center">
+        <h1 className={`text-6xl md:text-8xl font-black ${color} tracking-widest animate-pulse`}>{title}</h1>
+        <div className="text-8xl md:text-[150px] mb-4">{icon}</div>
+        <p className="text-2xl text-gray-300 max-w-lg">{desc}</p>
+        <button onClick={() => setGameState('start')} className="px-8 py-4 bg-gray-800 text-white font-bold rounded-lg text-xl mt-8 transition transform hover:scale-105 border border-gray-600">回到首頁</button>
+      </div>
+    );
+  };
+
+  const renderVictory = () => (
+    <div className="flex flex-col items-center justify-center h-full space-y-8 bg-green-950 relative z-20 w-full px-4 text-center">
+      <h1 className="text-5xl md:text-6xl font-black text-yellow-400 drop-shadow-[0_0_15px_rgba(250,204,21,0.8)] tracking-widest">
+        {difficulty === 'fun' ? '快樂學習完成！' : (subject === 'math' ? '解謎大師！' : '科學大師！')}
+      </h1>
+      <div className="text-8xl md:text-[120px] mb-4">🚂✨💨</div>
+      <p className="text-xl md:text-2xl text-white max-w-xl leading-relaxed">
+        {difficulty === 'fun' 
+          ? "你成功完成了這趟沒有壓力的學習之旅，並安全搭上火車！準備好挑戰更高難度了嗎？" 
+          : "你擊退了 1006，粉碎了機械爪！大門終於開啟，你成功跳上逃生火車！你是歷史上最傳奇的生還者。"}
+      </p>
+      <button onClick={() => setGameState('start')} className="px-8 py-4 bg-green-700 hover:bg-green-600 text-white font-bold rounded-lg text-xl mt-4 transition transform hover:scale-105">回到開始畫面</button>
+    </div>
+  );
+
+  const redGasOpacity = Math.max(0, Math.min(0.8, (60 - timeLeft) / 60));
+
+  return (
+    <div className={`h-screen w-full bg-gray-950 text-white font-sans overflow-hidden relative ${isShaking ? 'animate-[shake_0.3s_ease-in-out]' : ''}`}>
+      <style>{`
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-15px) rotate(-2deg); } 50% { transform: translateX(15px) rotate(2deg); } 75% { transform: translateX(-15px) rotate(-2deg); } }
+        @keyframes fade-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fade-in 0.5s ease-out forwards; }
+        input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+      `}</style>
+      
+      {/* 睡睡貓紅霧特效層 (好玩模式下如果時間很低依然有視覺效果，但不會死) */}
+      {['playing', 'intro', 'minigame_coin', 'minigame_lily', 'minigame_sawyer', 'minigame_doey', 'boss_warning', 'final_boss'].includes(gameState) && (
+        <div 
+          className="absolute inset-0 pointer-events-none z-0 mix-blend-screen transition-opacity duration-1000"
+          style={{ backgroundColor: 'rgba(220, 38, 38, 0.4)', opacity: gameState === 'final_boss' ? 0.5 : redGasOpacity, backgroundImage: 'radial-gradient(circle at center, transparent 30%, rgba(200, 0, 0, 0.9) 100%)' }}
+        />
+      )}
+
+      {['playing', 'minigame_coin', 'minigame_lily', 'minigame_sawyer', 'minigame_doey'].includes(gameState) && (
+        <div className="absolute top-0 w-full flex justify-between items-center p-4 bg-gray-900/90 backdrop-blur-sm border-b border-gray-700 shadow-md z-20">
+          <div className="flex space-x-4 md:space-x-6 items-center">
+            <div className="text-gray-400 font-bold hidden md:block">科目: <span className={subject === 'math' ? 'text-blue-300' : 'text-emerald-300'}>{subject === 'math' ? '數學' : '自然'}</span></div>
+            <div className="text-gray-400 font-bold">進度: <span className="text-white">{currentQIndex + 1}/10</span></div>
+            <div className="flex space-x-1 text-xl">
+              {difficulty === 'fun' ? (
+                <span className="text-pink-400 font-bold drop-shadow-[0_0_5px_pink] text-sm md:text-xl">💖 無限生命</span>
+              ) : (
+                [...Array(difficulty === 'easy' ? 5 : (difficulty === 'hard' ? 1 : 3))].map((_, i) => (
+                  <span key={i} className={i < lives ? "text-red-500 drop-shadow-[0_0_5px_red]" : "text-gray-700 opacity-30 grayscale"}>❤️</span>
+                ))
+              )}
             </div>
           </div>
-        );
-      };
-
-      const renderCoinMinigame = () => (
-        <div className="flex flex-col items-center justify-center h-full w-full max-w-2xl mx-auto p-4 relative z-10">
-          <div className="bg-purple-900/90 p-8 rounded-xl border-4 border-purple-500 w-full text-center">
-            <h2 className="text-4xl text-yellow-400 font-bold mb-4">歡樂小夥伴的遊戲</h2>
-            <div className="text-6xl mb-6">🐶🐱🐷</div>
-            {!minigameResult ? (
-              <>
-                <p className="text-xl text-white mb-8">「我們來玩擲硬幣吧！猜錯的話...就抽走你的氧氣喔！」</p>
-                <div className="flex justify-center space-x-6">
-                  <button onClick={() => handleCoinGuess('正面')} className="px-8 py-4 bg-yellow-600 text-white font-bold rounded-full text-2xl">正面</button>
-                  <button onClick={() => handleCoinGuess('反面')} className="px-8 py-4 bg-gray-400 text-gray-900 font-bold rounded-full text-2xl">反面</button>
-                </div>
-              </>
-            ) : (
-              <div className="animate-fade-in"><p className={`text-2xl font-bold mb-6 ${minigameResult.status==='win'?'text-green-400':'text-red-400'}`}>{minigameResult.msg}</p><button onClick={nextQuestionFromMinigame} className="px-6 py-3 bg-blue-600 text-white font-bold rounded text-xl">繼續逃亡 ➔</button></div>
-            )}
+          <div className={`text-xl md:text-2xl font-black flex items-center gap-2 ${timeLeft <= 30 && difficulty !== 'fun' ? 'text-red-500 animate-pulse' : 'text-blue-300'}`}>
+            🫙氧氣：{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}
           </div>
         </div>
-      );
+      )}
 
-      const renderLilyMinigame = () => (
-        <div className="flex flex-col items-center justify-center h-full w-full max-w-2xl mx-auto p-4 relative z-10">
-          <div className="bg-pink-900/90 p-8 rounded-xl border-4 border-pink-400 w-full text-center">
-            <h2 className="text-4xl text-pink-300 font-bold mb-4">Lily 的扮家家酒</h2>
-            <div className="text-6xl mb-6">👧🌸</div>
-            {!minigameResult && lilyGameData ? (
-              <>
-                <p className="text-xl text-white mb-6 bg-black/40 p-4 rounded-lg">找出 <span className="text-yellow-300 font-bold text-2xl">【{lilyGameData.desc}】</span> 的玩偶，找錯扣 30 秒氧氣！</p>
-                <div className="grid grid-cols-2 gap-4">
-                  {lilyGameData.options.map((opt, i) => (<button key={i} onClick={() => handleLilyChoice(opt.isCorrect)} className="p-6 bg-gray-800 text-5xl border-2 border-pink-500 hover:scale-105">{opt.emoji}</button>))}
-                </div>
-              </>
-            ) : (
-              <div className="animate-fade-in"><p className={`text-2xl font-bold mb-6 ${minigameResult?.status==='win'?'text-green-400':'text-red-400'}`}>{minigameResult?.msg}</p><button onClick={nextQuestionFromMinigame} className="px-6 py-3 bg-blue-600 text-white font-bold rounded text-xl">趁機逃走 ➔</button></div>
-            )}
-          </div>
+      {message && (
+        <div className="fixed top-24 left-1/2 transform -translate-x-1/2 bg-gray-900 text-white px-6 md:px-8 py-4 rounded-lg shadow-[0_0_20px_rgba(0,0,0,0.8)] font-bold z-50 animate-bounce border-2 border-yellow-500 text-lg md:text-xl text-center w-max whitespace-pre-line">
+          {message}
         </div>
-      );
+      )}
 
-      const renderSawyerMinigame = () => (
-        <div className="flex flex-col items-center justify-center h-full w-full max-w-2xl mx-auto p-4 relative z-10">
-          <div className="bg-emerald-900/90 p-8 rounded-xl border-4 border-emerald-500 w-full text-center">
-            <h2 className="text-4xl text-emerald-300 font-bold mb-4">索耶博士的讀心術</h2>
-            <div className="text-6xl mb-4">👨‍⚕️🧠</div>
-            {sawyerPhase === 'input' ? (
-              <>
-                <p className="text-xl text-white mb-4">想一個 <span className="text-yellow-300 font-bold">1 到 100</span> 的數字...</p>
-                <input type="number" value={sawyerPlayerNumber} onChange={(e) => setSawyerPlayerNumber(e.target.value)} min="1" max="100" className="p-4 text-3xl font-bold rounded-lg text-center mb-6 w-48 text-black" placeholder="1~100" />
-                <br/><button onClick={handleSawyerSubmit} className="px-8 py-4 bg-emerald-600 text-white font-bold rounded text-xl">確認數字</button>
-              </>
-            ) : (
-              <div className="animate-fade-in"><p className={`text-2xl font-bold mb-6 ${minigameResult?.status==='win'?'text-green-400':'text-red-400'}`}>{minigameResult?.msg}</p><button onClick={nextQuestionFromMinigame} className="px-6 py-3 bg-blue-600 text-white font-bold rounded text-xl">快跑 ➔</button></div>
-            )}
-          </div>
-        </div>
-      );
+      <div className="h-full w-full flex flex-col justify-center pt-16">
+        {gameState === 'start' && renderStart()}
+        {gameState === 'diff_select' && renderDiffSelect()}
+        {gameState === 'intro' && renderIntro()}
+        {gameState === 'playing' && renderPlaying()}
+        
+        {gameState === 'minigame_coin' && renderCoinMinigame()}
+        {gameState === 'minigame_lily' && renderLilyMinigame()}
+        {gameState === 'minigame_sawyer' && renderSawyerMinigame()}
+        {gameState === 'minigame_doey' && renderDoeyMinigame()}
+        
+        {gameState === 'boss_warning' && renderBossWarning()}
+        {gameState === 'final_boss' && renderFinalBoss()}
 
-      const renderDoeyMinigame = () => (
-        <div className="flex flex-col items-center justify-center h-full w-full max-w-3xl mx-auto p-4 relative z-10">
-          <div className={`bg-black p-8 rounded-xl border-8 ${doeyTimeLeft < 1000 ? 'border-red-600 animate-pulse' : 'border-orange-600'} w-full text-center`}>
-            <h2 className="text-5xl text-orange-500 font-black mb-2 uppercase italic tracking-widest">Doey 的追殺</h2>
-            <div className="text-3xl text-red-500 font-bold mb-6">「都是你殺掉了他們！」</div>
-            {!minigameResult ? (
-              <>
-                <div className="flex justify-between items-center mb-2 px-4 text-xl font-bold"><span className="text-blue-300">找出【藍色冰塊】🧊</span><span className="text-orange-300">進度: {doeyRound} / 3</span></div>
-                <div className="w-full bg-gray-800 h-6 rounded-full mb-8 border-2 border-gray-600"><div className={`h-full transition-all duration-100 ease-linear ${doeyTimeLeft>1500?'bg-green-500':doeyTimeLeft>500?'bg-yellow-500':'bg-red-600'}`} style={{width: `${(doeyTimeLeft/3000)*100}%`}}></div></div>
-                <div className="grid grid-cols-3 gap-6 mb-4">
-                  {doeyBottles.map((bottle, idx) => (<button key={idx} onMouseDown={() => handleDoeyClick(bottle.isBlue)} className={`py-8 text-5xl rounded-xl border-b-8 flex items-center justify-center ${bottle.isBlue ? 'bg-blue-600 border-blue-900' : 'bg-red-600 border-red-900'}`}>{bottle.isBlue ? '🧊' : '🧨'}</button>))}
-                </div>
-              </>
-            ) : (
-              <div className="animate-fade-in mt-8"><div className="text-7xl mb-4">🥶</div><p className="text-2xl font-bold mb-6 text-blue-400">{minigameResult.msg}</p><button onClick={nextQuestionFromMinigame} className="px-8 py-4 bg-orange-600 text-white font-bold rounded-lg text-xl">繼續逃跑 ➔</button></div>
-            )}
-          </div>
-        </div>
-      );
+        {gameState === 'gameover_catnap' && renderGameover('catnap')}
+        {gameState === 'gameover_huggy' && renderGameover('huggy')}
+        {gameState === 'gameover_lily' && renderGameover('lily')}
+        {gameState === 'gameover_doey' && renderGameover('doey')}
+        {gameState === 'gameover_1006' && renderGameover('1006')}
+        {gameState === 'victory' && renderVictory()}
+      </div>
+    </div>
+  );
+};
 
-      const renderBossWarning = () => (
-        <div className="flex flex-col items-center justify-center h-full space-y-8 text-center bg-red-950/80 animate-pulse relative z-20 w-full px-4 border-y-8 border-red-600">
-            <h1 className="text-7xl font-black text-red-500 drop-shadow-[0_0_20px_rgba(255,0,0,1)]">⚠️ 系統嚴重警告 ⚠️</h1>
-            <h2 className="text-5xl text-white font-bold">實驗體 1006 (The Prototype) 已甦醒！</h2>
-            <p className="text-3xl text-red-300 mt-4">大門被封鎖，所有怪物正在向你逼近...</p>
-            <p className="text-4xl text-yellow-400 font-black mt-8 animate-bounce">準備迎接最終決戰！</p>
-        </div>
-      );
+export default App;
 
-      const renderFinalBoss = () => (
-        <div className="flex flex-col items-center justify-center h-full w-full max-w-4xl mx-auto p-4 relative z-20">
-          <div className="bg-black p-6 rounded-xl border-8 border-red-800 w-full text-center shadow-[0_0_50px_rgba(255,0,0,0.8)]">
-            <h2 className="text-4xl text-red-500 font-black mb-2 animate-pulse">1006 的終極獵殺</h2>
-            <p className="text-xl text-yellow-300 mb-4 font-bold">點擊 🦾 擊碎機械爪 15 次！點到紅炸彈或怪物直接死！</p>
-            
-            <div className="mb-2 px-2 flex justify-between items-end">
-              <span className="text-white font-bold text-xl">1006 裝甲: {bossHp} / 15</span>
-              <span className={`text-3xl font-black ${bossTimeLeft < 5000 ? 'text-red-500 animate-bounce' : 'text-yellow-400'}`}>
-                ⏱️ {(bossTimeLeft / 1000).toFixed(1)} 秒
-              </span>
-            </div>
-            <div className="w-full bg-gray-800 h-6 rounded-full mb-6 border-2 border-gray-600 overflow-hidden relative">
-              <div className="h-full bg-red-600 transition-all duration-200" style={{width: `${(bossHp/15)*100}%`}}></div>
-            </div>
-
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 sm:gap-4">
-              {bossGrid.map((item, idx) => (
-                <button
-                  key={idx}
-                  onMouseDown={() => handleBossClick(item)} 
-                  className={`h-24 sm:h-28 text-5xl sm:text-6xl rounded-xl border-4 flex items-center justify-center transition-transform active:scale-90
-                      ${item === '1006' ? 'bg-red-900 border-red-500 hover:bg-red-700 shadow-[0_0_15px_red]' 
-                      : item ? 'bg-gray-800 border-gray-600 hover:bg-gray-700' 
-                      : 'bg-black border-gray-900 hover:bg-gray-900'}`}
-                >
-                  {item === '1006' && '🦾'}
-                  {item === 'doey' && '🧨'}
-                  {item === 'catnap' && '🐈‍⬛'}
-                  {item === 'huggy' && '👹'}
-                  {item === 'lily' && '👧'}
-                  {item === 'sawyer' && '👨‍⚕️'}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      );
-
-      const renderGameover = (type) => {
-        let title, icon, desc, color;
-        if (type === 'catnap') { title = "深沉睡眠"; icon = "🐈‍⬛💨"; color = "text-red-500"; desc = "氧氣耗盡... 你在睡睡貓的紅霧中沉睡了。"; }
-        else if (type === 'huggy') { title = "YOU ARE DEAD"; icon = "🦷👹🦷"; color = "text-blue-500"; desc = "哈吉烏吉抓到你了..."; }
-        else if (type === 'doey') { title = "EATEN ALIVE"; icon = "🦖🩸"; color = "text-orange-600"; desc = "你被 Doey 吃掉了！"; }
-        else if (type === 'lily') { title = "FOUND YOU!"; icon = "👧🔪"; color = "text-pink-500"; desc = "Lily 從天花板降下抓住了你！"; }
-        else if (type === '1006') { title = "ASSIMILATED"; icon = "🦾🩸💀"; color = "text-red-700"; desc = "時間到了... 實驗體 1006 (The Prototype) 將你撕碎，成為了祂身體的一部分。"; }
-
-        return (
-          <div className="flex flex-col items-center justify-center h-full space-y-8 bg-black relative z-20 w-full px-4 text-center">
-            <h1 className={`text-6xl md:text-8xl font-black ${color} tracking-widest animate-pulse`}>{title}</h1>
-            <div className="text-8xl md:text-[150px] mb-4">{icon}</div>
-            <p className="text-2xl text-gray-300 max-w-lg">{desc}</p>
-            <button onClick={startGame} className="px-8 py-4 bg-gray-800 text-white font-bold rounded-lg text-xl mt-8">重新面對恐懼</button>
-          </div>
-        );
-      };
-
-      const renderVictory = () => (
-        <div className="flex flex-col items-center justify-center h-full space-y-8 bg-green-950 relative z-20 w-full px-4 text-center">
-          <h1 className="text-6xl font-black text-yellow-400 drop-shadow-[0_0_15px_rgba(250,204,21,0.8)] tracking-widest">傳奇逃生！</h1>
-          <div className="text-8xl md:text-[120px] mb-4">🚂✨💨</div>
-          <p className="text-2xl text-white max-w-xl leading-relaxed">
-            你擊退了 1006，粉碎了機械爪！大門終於開啟，你成功跳上逃生火車！<br/>
-            你是 Playtime Co. 歷史上唯一一個完成 10 道機關並從所有怪物手中存活的傳奇員工。
-          </p>
-          <button onClick={startGame} className="px-8 py-4 bg-green-700 hover:bg-green-600 text-white font-bold rounded-lg text-xl mt-4">成為真正的英雄 (再玩一次)</button>
-        </div>
-      );
-
-      const redGasOpacity = Math.max(0, Math.min(0.8, (60 - timeLeft) / 60));
-
-      return (
-        <div className={`h-full w-full bg-gray-950 text-white font-sans overflow-hidden relative ${isShaking ? 'animate-[shake_0.3s_ease-in-out]' : ''}`}>
-          <style>{`
-            @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-15px) rotate(-2deg); } 50% { transform: translateX(15px) rotate(2deg); } 75% { transform: translateX(-15px) rotate(-2deg); } }
-            @keyframes fade-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-            .animate-fade-in { animation: fade-in 0.5s ease-out forwards; }
-            input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-          `}</style>
-          
-          {['playing', 'intro', 'minigame_coin', 'minigame_lily', 'minigame_sawyer', 'minigame_doey', 'boss_warning', 'final_boss'].includes(gameState) && (
-            <div 
-              className="absolute inset-0 pointer-events-none z-0 mix-blend-screen transition-opacity duration-1000"
-              style={{ backgroundColor: 'rgba(220, 38, 38, 0.4)', opacity: gameState === 'final_boss' ? 0.5 : redGasOpacity, backgroundImage: 'radial-gradient(circle at center, transparent 30%, rgba(200, 0, 0, 0.9) 100%)' }}
-            />
-          )}
-
-          {['playing', 'minigame_coin', 'minigame_lily', 'minigame_sawyer', 'minigame_doey'].includes(gameState) && (
-            <div className="absolute top-0 w-full flex justify-between items-center p-4 bg-gray-900/90 backdrop-blur-sm border-b border-gray-700 shadow-md z-20">
-              <div className="flex space-x-6 items-center">
-                <div className="text-gray-400 font-bold">進度: <span className="text-white">{currentQIndex + 1}/10</span></div>
-                <div className="flex space-x-1 text-xl">{[...Array(3)].map((_, i) => (<span key={i} className={i < lives ? "text-red-500 drop-shadow-[0_0_5px_red]" : "text-gray-700 opacity-30 grayscale"}>❤️</span>))}</div>
-              </div>
-              <div className={`text-2xl font-black flex items-center gap-2 ${timeLeft <= 30 ? 'text-red-500 animate-pulse' : 'text-blue-300'}`}>
-                🫙氧氣剩餘：{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}
-              </div>
-            </div>
-          )}
-
-          {message && (
-            <div className="fixed top-24 left-1/2 transform -translate-x-1/2 bg-gray-900 text-white px-8 py-4 rounded-lg shadow-[0_0_20px_rgba(0,0,0,0.8)] font-bold z-50 animate-bounce border-2 border-green-500 text-xl text-center w-max">
-              {message}
-            </div>
-          )}
-
-          <div className="h-full w-full flex flex-col justify-center pt-16">
-            {gameState === 'start' && renderStart()}
-            {gameState === 'intro' && renderIntro()}
-            {gameState === 'playing' && renderPlaying()}
-            {gameState === 'minigame_coin' && renderCoinMinigame()}
-            {gameState === 'minigame_lily' && renderLilyMinigame()}
-            {gameState === 'minigame_sawyer' && renderSawyerMinigame()}
-            {gameState === 'minigame_doey' && renderDoeyMinigame()}
-            
-            {gameState === 'boss_warning' && renderBossWarning()}
-            {gameState === 'final_boss' && renderFinalBoss()}
-
-            {gameState === 'gameover_catnap' && renderGameover('catnap')}
-            {gameState === 'gameover_huggy' && renderGameover('huggy')}
-            {gameState === 'gameover_lily' && renderGameover('lily')}
-            {gameState === 'gameover_doey' && renderGameover('doey')}
-            {gameState === 'gameover_1006' && renderGameover('1006')}
-            {gameState === 'victory' && renderVictory()}
-          </div>
-        </div>
-      );
-    };
-
-    // 4. 把寫好的遊戲放進畫面的 div 裡
-    const root = ReactDOM.createRoot(document.getElementById('root'));
-    root.render(<App />);
-  </script>
-</body>
-</html>
+```
